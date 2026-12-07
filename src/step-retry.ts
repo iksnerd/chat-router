@@ -75,8 +75,8 @@ const RESET_HEADERS = ["x-ratelimit-reset-tokens", "x-ratelimit-reset-requests"]
  * clears in seconds. When the message names the limit that was hit (TPM or RPM), only its header counts.
  */
 function resetHeadersFor(error: APICallError): string[] {
-  if (/\bTPM\b|tokens per/i.test(error.message)) return [RESET_HEADERS[0]];
-  if (/\bRPM\b|requests per/i.test(error.message)) return [RESET_HEADERS[1]];
+  if (/\bTPM\b|tokens per/i.test(error.message)) return [RESET_HEADERS[0]!];
+  if (/\bRPM\b|requests per/i.test(error.message)) return [RESET_HEADERS[1]!];
   return RESET_HEADERS;
 }
 const DURATION = /^(?:\d+(?:\.\d+)?(?:ms|m|s))+$/;
@@ -102,7 +102,7 @@ function hintedWaitMs(error: APICallError): number | undefined {
   if (headers["retry-after"] !== undefined && Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds * 1000);
   const match = MESSAGE_WAIT.exec(error.message);
   if (!match) return undefined;
-  return Math.ceil(Number(match[1]) * (match[2].toLowerCase() === "ms" ? 1 : 1000));
+  return Math.ceil(Number(match[1]) * (match[2]!.toLowerCase() === "ms" ? 1 : 1000));
 }
 
 /**

@@ -1,6 +1,6 @@
 {
   "name": "@iksnerd/chat-router",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Model router, provider failover, step retry and tool-result caps for AI SDK chat apps.",
@@ -13,8 +13,8 @@
   "files": ["src"],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "check": "tsc --noEmit && vitest run"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "check": "npm run typecheck && vitest run"
   },
   "dependencies": {
     "cockatiel": "^4.0.0"

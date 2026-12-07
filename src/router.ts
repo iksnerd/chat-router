@@ -92,6 +92,8 @@ export function createRouter<const Ps extends ProviderMap, const M extends reado
   const rowOf = new Map(rows.map((row) => [row.id as string, row]));
   const allowed: ReadonlySet<string> = new Set(ids);
 
+  const providerOf = (provider: ProviderId) => providers[provider] as ProviderConfig;
+
   const isAllowedModel = (id: string): id is Id => allowed.has(id);
   const isRequestableModel = (id: string) => id === AUTO_MODEL_ID || isAllowedModel(id);
   const isLowTpm = (id: Id) => (rowOf.get(id)?.tpm ?? Infinity) < toolTurnMinTpm;
@@ -108,7 +110,7 @@ export function createRouter<const Ps extends ProviderMap, const M extends reado
   function configuredCheck() {
     const cache = new Map<string, boolean>();
     return (provider: ProviderId) => {
-      if (!cache.has(provider)) cache.set(provider, providers[provider].isConfigured());
+      if (!cache.has(provider)) cache.set(provider, providerOf(provider).isConfigured());
       return cache.get(provider)!;
     };
   }
@@ -131,12 +133,12 @@ export function createRouter<const Ps extends ProviderMap, const M extends reado
     if (preferred !== undefined && isAllowedModel(preferred) && available.includes(preferred)) return preferred;
     const fallback = config.defaultModel;
     if (fallback !== undefined && available.includes(fallback)) return fallback;
-    return available[0] ?? fallback ?? ids[0];
+    return available[0] ?? fallback ?? (ids[0] as Id);
   }
 
   function build(id: Id): Resolved {
     const provider = rowOf.get(id)!.provider;
-    const registry = createProviderRegistry({ [provider]: providers[provider].create() }, { languageModelMiddleware: middleware });
+    const registry = createProviderRegistry({ [provider]: providerOf(provider).create() }, { languageModelMiddleware: middleware });
     return { id, provider, model: registry.languageModel(`${provider}:${id}`) };
   }
 
