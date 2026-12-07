@@ -1,0 +1,35 @@
+{
+  "name": "@iksnerd/chat-router",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Model router, provider failover, step retry and tool-result caps for AI SDK chat apps.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./failover": "./src/failover-entry.ts",
+    "./retry": "./src/retry-entry.ts",
+    "./tools": "./src/tools-entry.ts"
+  },
+  "files": ["src"],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "tsc --noEmit && vitest run"
+  },
+  "dependencies": {
+    "cockatiel": "^4.0.0"
+  },
+  "peerDependencies": {
+    "ai": "^7.1.1"
+  },
+  "devDependencies": {
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/groq": "^4.0.91",
+    "@ai-sdk/openai-compatible": "^3.0.100",
+    "@types/node": "^22.20.7",
+    "ai": "^7.1.1",
+    "typescript": "^5",
+    "vitest": "^5.1.2",
+    "zod": "^4"
+  }
+}
