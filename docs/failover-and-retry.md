@@ -35,6 +35,7 @@ const started = await streamWithFailover(
         middleware: retryLaterSteps({ startTimeoutMs: firstChunkTimeoutMs(isLast) }),
       }),
       timeout: { firstChunkMs: firstChunkTimeoutMs(isLast) },
+      maxRetries: isLast ? undefined : 0,
       // messages, tools, and the rest of your call
     });
     return { stream: result.fullStream }; // streamWithFailover needs an object with a `stream`
@@ -48,6 +49,8 @@ const started = await streamWithFailover(
 // started.candidate is the model that answered. started.stream is its stream.
 // started.skipped lists the candidates that failed or were refused, each with its error.
 ```
+
+Set `maxRetries: 0` on every candidate except the last. Without it, the SDK retries inside the call before failover starts. `retryLaterSteps` then counts those SDK retries as later steps, so a failing first step burns the SDK backoff plus extra waits before the next provider is tried.
 
 Create one `retryLaterSteps` middleware per attempt. It counts that attempt's model calls, so a shared one would treat the second candidate's first call as a later step.
 

@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-The repo is private and ships TypeScript source. There is no build step and no registry.
+The package ships TypeScript source. There is no build step. It is not on npm, so install it from GitHub. A plain Node program with no bundler cannot import it, because the source files use extensionless `.ts` imports.
 
 ## Install
 
@@ -13,17 +13,6 @@ npm install "@iksnerd/chat-router@github:iksnerd/chat-router#v0.1.1"
 Use this form, with the package name and the tag, both when you add it and when you change the tag. If you edit only the tag in `package.json`, npm keeps the commit in the lockfile and installs the old code. Check that the `resolved` line in `package-lock.json` ends in the commit of the tag you want.
 
 `ai` is a peer dependency. Install the AI SDK provider packages you pass to the router (`@ai-sdk/google`, `@ai-sdk/groq` and so on) in the app. This package does not depend on them.
-
-## Access
-
-npm fetches the package over SSH (`git+ssh://git@github.com/...`), so the machine needs a GitHub key that can read `iksnerd/chat-router`.
-
-CI and Docker have no such key. Give them a token with read access to this repo only, and rewrite the SSH URL for the install step. The two apps do it like this:
-
-- **GitHub Actions** (`chat-scaffold`): the repo secret `CHAT_ROUTER_TOKEN`. The workflow runs `git config --global url."https://x-access-token:<token>@github.com/".insteadOf "ssh://git@github.com/"` before `npm ci`. `GITHUB_TOKEN` cannot do this, because it only reads the current repo.
-- **Docker** (`grep-graph`): the BuildKit secret `github_token`. The URL rewrite is set with `GIT_CONFIG_*` variables on the `npm ci` command only, so the token never reaches an image layer. Build with `--secret id=github_token,env=GITHUB_TOKEN`.
-
-Never put the token in a file, an `ARG` or an `ENV`.
 
 ## Next.js
 

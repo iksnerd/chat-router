@@ -1,7 +1,7 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createGroq } from "@ai-sdk/groq";
-import { describe, expectTypeOf, it } from "vitest";
-import { createRouter } from "../src/router";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { RouterConfigError, createRouter } from "../src/router";
 
 const providers = {
   google: { isConfigured: () => true, create: () => createGoogleGenerativeAI({ apiKey: "fake" }) },
@@ -22,21 +22,33 @@ describe("createRouter types", () => {
   });
 
   it("rejects a row whose provider is not a key of providers", () => {
-    createRouter({
-      providers,
-      models: [
-        // @ts-expect-error "mistral" is not one of the providers
-        { id: "gemini-3.8-flash", provider: "mistral", size: "medium" },
-      ],
-    });
+    expect(() =>
+      createRouter({
+        providers,
+        models: [
+          // @ts-expect-error "mistral" is not one of the providers
+          { id: "gemini-3.8-flash", provider: "mistral", size: "medium" },
+        ],
+      }),
+    ).toThrow(RouterConfigError);
   });
 
   it("types the default model as one of the catalog's ids", () => {
-    createRouter({
-      providers,
-      models: [{ id: "gemini-3.8-flash", provider: "google", size: "medium" }],
-      // @ts-expect-error not a row of the catalog
-      defaultModel: "gemini-3.5-flash",
-    });
+    expect(() =>
+      createRouter({
+        providers,
+        models: [{ id: "gemini-3.8-flash", provider: "google", size: "medium" }],
+        // @ts-expect-error not a row of the catalog
+        defaultModel: "gemini-3.5-flash",
+      }),
+    ).toThrow(RouterConfigError);
+  });
+
+  it("accepts only all or none for whenNoneConfigured", () => {
+    const models = [{ id: "gemini-3.8-flash", provider: "google", size: "medium" }] as const;
+    createRouter({ providers, models, whenNoneConfigured: "all" });
+    createRouter({ providers, models, whenNoneConfigured: "none" });
+    // @ts-expect-error not "all" or "none"
+    createRouter({ providers, models, whenNoneConfigured: "some" });
   });
 });

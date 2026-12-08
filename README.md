@@ -4,13 +4,13 @@ Model router, provider failover, step retry and tool-result caps for chat apps b
 
 [Router reference](docs/router.md) · [Failover and retry](docs/failover-and-retry.md) · [Tool caps](docs/tools.md) · [Installing](docs/consuming.md) · [Architecture](ARCHITECTURE.md)
 
-Free-tier model APIs fail in ways a chat has to survive: rate limits, 503s, and requests that queue for a minute and never answer. This package chooses a model from a catalog, builds a fallback list across providers, and handles each failure at the point where the AI SDK exposes it. It is the mechanism that `iksnerd/chat-scaffold` and `iksnerd/grep-graph` share. The model table, API keys and environment variables stay in each app.
+Free-tier model APIs fail in ways a chat has to survive: rate limits, 503s, and requests that queue for a minute and never answer. This package chooses a model from a catalog, builds a fallback list across providers, and handles each failure at the point where the AI SDK exposes it. It is the mechanism two chat apps share. The model table, API keys and environment variables stay in each app.
 
-It is a private repo. The current release is `v0.1.1`; pin an exact tag, because the API can still change before 1.0.
+It ships TypeScript source that the consuming app compiles with its own bundler setup. It is installed from GitHub and is not on npm. The current release is `v0.1.1`; pin an exact tag, because the API can still change before 1.0.
 
 ## Quick start
 
-Install it as a git dependency. [Installing](docs/consuming.md) covers access and the Next.js setting.
+Install it as a git dependency. [Installing](docs/consuming.md) covers the lockfile and the Next.js setting.
 
 ```sh
 npm install "@iksnerd/chat-router@github:iksnerd/chat-router#v0.1.1"
@@ -44,7 +44,7 @@ console.log(chain.map((entry) => `${entry.provider}:${entry.id}`));
 With both keys set, this prints:
 
 ```text
-["google:gemini-3.8-flash", "groq:openai/gpt-oss-120b"]
+[ 'google:gemini-3.8-flash', 'groq:openai/gpt-oss-120b' ]
 ```
 
 The requested model comes first. After it comes one model per other configured provider, the one nearest in size. Each entry also holds `model`, a ready AI SDK language model. Pass the chain to `streamWithFailover` to try the entries in order ([Failover and retry](docs/failover-and-retry.md)).
@@ -53,12 +53,12 @@ The requested model comes first. After it comes one model per other configured p
 
 | Import | Holds |
 |---|---|
-| `@iksnerd/chat-router` | `createRouter`, `SIZES`, `AUTO_MODEL_ID`, `logUsage`, `ModelNotAvailableError` |
+| `@iksnerd/chat-router` | `createRouter`, `SIZES`, `AUTO_MODEL_ID`, `logUsage`, `ModelNotAvailableError`, `RouterConfigError` |
 | `@iksnerd/chat-router/failover` | `streamWithFailover`, `isFailoverError`, `providerBreaker`, the first-chunk timeouts |
 | `@iksnerd/chat-router/retry` | `retryLaterSteps`, `retryAfterMs`, `userFacingModelError` |
 | `@iksnerd/chat-router/tools` | `capToolResults`, `stubOldToolResults`, `toolsForModel` |
 
-The subpaths keep `cockatiel` and Node-only code out of a client bundle that imports only the root.
+The subpaths keep `cockatiel` out of a client bundle that imports only the root.
 
 ## When not to use it
 
@@ -77,4 +77,4 @@ npm run check   # tsc for src and tests, then vitest
 
 ## License
 
-Private. No license is granted outside the iksnerd repos that use it.
+MIT. See [LICENSE](LICENSE).

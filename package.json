@@ -1,7 +1,20 @@
 {
   "name": "@iksnerd/chat-router",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iksnerd/chat-router.git"
+  },
+  "homepage": "https://github.com/iksnerd/chat-router#readme",
+  "bugs": {
+    "url": "https://github.com/iksnerd/chat-router/issues"
+  },
+  "keywords": ["ai-sdk", "vercel-ai", "llm", "failover", "model-router", "rate-limit", "circuit-breaker"],
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "description": "Model router, provider failover, step retry and tool-result caps for AI SDK chat apps.",
   "exports": {

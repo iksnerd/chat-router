@@ -33,16 +33,24 @@ export type ModelRow<Ps extends ProviderMap> = {
 
 export interface RouterConfig<Ps extends ProviderMap, M extends readonly ModelRow<Ps>[]> {
   providers: Ps;
-  /** The catalog, in picker order. The first row of a provider is its stand-in when no row fits a size. */
+  /**
+   * The catalog, in picker order. Ids are unique across providers, because the client sends the unprefixed id.
+   * `size` is ignored for a named model. Only `"auto"` and the choice of failover rows use it.
+   */
   models: M;
-  /** Providers in the order they are tried when nothing else ranks them. Default: the keys of `providers`. */
+  /** Providers in the order they are tried when nothing else ranks them. Providers left out are appended in `providers` key order. Default: the keys of `providers`. */
   order?: readonly (keyof Ps & string)[];
   /** The model a new chat starts on when it is available. Default: the first available row. */
   defaultModel?: M[number]["id"];
   /** The host's own choice of default; wins over `defaultModel` when it names an available row. */
   hostDefault?: () => string | undefined;
-  /** The ids the host enables, or null for no restriction. Unknown ids are dropped; if none is known the restriction is ignored. */
+  /**
+   * The ids the host enables, or null for no restriction. Unknown ids are dropped. If none is known the restriction is
+   * ignored (fail open on purpose: an empty picker is worse than an unrestricted one).
+   */
   hostEnabled?: () => ReadonlySet<string> | null;
+  /** What `availableIds()` lists when no provider is configured: `"none"` (default) or every catalog id (`"all"`, for a mock backend). */
+  whenNoneConfigured?: "all" | "none";
   /** Tokens a minute a tool loop needs. A row with a lower `tpm` is the last resort on a tool turn. Default 12,000. */
   toolTurnMinTpm?: number;
   /** Applied to every model, in order. */
@@ -58,6 +66,14 @@ export class ModelNotAvailableError extends Error {
   }
 }
 const MAX_ECHOED_ID_LENGTH = 64;
+
+/** The config given to `createRouter` is invalid. The message names the offending value. */
+export class RouterConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RouterConfigError";
+  }
+}
 
 /** The id a client sends to let the router choose by size. Not a row of the catalog. */
 export const AUTO_MODEL_ID = "auto";
@@ -80,14 +96,43 @@ export const logUsage: LanguageModelMiddleware = {
   },
 };
 
+function validateConfig(config: RouterConfig<ProviderMap, readonly ModelRow<ProviderMap>[]>): string[] {
+  const providerNames = Object.keys(config.providers);
+  for (const name of providerNames) {
+    if (name.includes(":")) throw new RouterConfigError(`Provider name "${name}" contains ":", which the registry splits ids at.`);
+  }
+  if (config.models.length === 0) throw new RouterConfigError("The catalog has no models.");
+  const providerOfId = new Map<string, string>();
+  for (const row of config.models) {
+    if (row.id === AUTO_MODEL_ID) throw new RouterConfigError(`Model id "${AUTO_MODEL_ID}" is reserved for automatic choice.`);
+    if (!providerNames.includes(row.provider)) throw new RouterConfigError(`Model "${row.id}" names provider "${row.provider}", which is not in providers.`);
+    const first = providerOfId.get(row.id);
+    if (first !== undefined) throw new RouterConfigError(`Model id "${row.id}" appears twice, for providers "${first}" and "${row.provider}". Ids must be unique across the catalog.`);
+    providerOfId.set(row.id, row.provider);
+    if (!(SIZES as readonly string[]).includes(row.size)) throw new RouterConfigError(`Model "${row.id}" has size "${row.size}". Use one of ${SIZES.join(", ")}.`);
+    if (row.tpm !== undefined && !(typeof row.tpm === "number" && Number.isFinite(row.tpm) && row.tpm > 0)) {
+      throw new RouterConfigError(`Model "${row.id}" has tpm ${String(row.tpm)}. Use a positive finite number.`);
+    }
+  }
+  const order = [...(config.order ?? [])] as string[];
+  order.forEach((name, index) => {
+    if (!providerNames.includes(name)) throw new RouterConfigError(`order names "${name}", which is not in providers.`);
+    if (order.indexOf(name) !== index) throw new RouterConfigError(`order names "${name}" twice.`);
+  });
+  if (config.defaultModel !== undefined && !providerOfId.has(config.defaultModel)) {
+    throw new RouterConfigError(`defaultModel "${config.defaultModel}" is not in the catalog.`);
+  }
+  return [...order, ...providerNames.filter((name) => !order.includes(name))];
+}
+
 export function createRouter<const Ps extends ProviderMap, const M extends readonly ModelRow<Ps>[]>(config: RouterConfig<Ps, M>) {
   type Id = M[number]["id"];
   type ProviderId = keyof Ps & string;
   type Resolved = { id: Id; provider: ProviderId; model: LanguageModel };
 
-  const { providers, models, middleware = [], toolTurnMinTpm = 12_000 } = config;
-  const order = (config.order ?? Object.keys(providers)) as ProviderId[];
+  const { providers, models, middleware = [], toolTurnMinTpm = 12_000, whenNoneConfigured = "none" } = config;
   const rows = models as readonly { id: Id; provider: ProviderId; size: Size; tpm?: number }[];
+  const order = validateConfig(config as unknown as RouterConfig<ProviderMap, readonly ModelRow<ProviderMap>[]>) as ProviderId[];
   const ids = rows.map((row) => row.id);
   const rowOf = new Map(rows.map((row) => [row.id as string, row]));
   const allowed: ReadonlySet<string> = new Set(ids);
@@ -115,10 +160,11 @@ export function createRouter<const Ps extends ProviderMap, const M extends reado
     };
   }
 
-  /** The models whose provider has a key and that the host enables, in catalog order. With no key at all: every model (the mock backend). */
+  /** The models whose provider has a key and that the host enables, in catalog order. With no provider configured: none, or every model under `whenNoneConfigured: "all"` (the mock backend). */
   function availableIds(has: (provider: ProviderId) => boolean = configuredCheck()): Id[] {
+    if (!order.some(has)) return whenNoneConfigured === "all" ? [...ids] : [];
     const withKey = rows.filter((row) => has(row.provider)).map((row) => row.id);
-    if (withKey.length === 0) return [...ids];
+    if (withKey.length === 0) return [];
     const enabled = enabledIds();
     const allowedHere = enabled ? withKey.filter((id) => enabled.has(id)) : withKey;
     return allowedHere.length > 0 ? allowedHere : withKey;
@@ -142,10 +188,16 @@ export function createRouter<const Ps extends ProviderMap, const M extends reado
     return { id, provider, model: registry.languageModel(`${provider}:${id}`) };
   }
 
+  /**
+   * The id a request is answered by. No id and `"auto"` mean the default model. An id the host disabled is requestable
+   * on purpose and is answered by the default model too, so a selection a browser kept from before a setting change
+   * does not error. An id outside the catalog throws.
+   */
   function resolveModel(requested?: string, has?: (provider: ProviderId) => boolean): Resolved {
-    const id = requested ?? pickDefault(availableIds(has));
-    if (!isAllowedModel(id)) throw new ModelNotAvailableError(id);
-    return build(id);
+    if (requested === undefined || requested === AUTO_MODEL_ID) return build(pickDefault(availableIds(has)));
+    if (!isAllowedModel(requested)) throw new ModelNotAvailableError(requested);
+    const enabled = enabledIds();
+    return build(enabled && !enabled.has(requested) ? pickDefault(availableIds(has)) : requested);
   }
 
   /** The provider's row nearest in size to `size`, a smaller one before a larger one, so a failover does not quietly cost more. */
@@ -194,8 +246,7 @@ export function createRouter<const Ps extends ProviderMap, const M extends reado
       const list = picked.length > 0 ? lowTpmLast(picked, toolTurn) : [undefined];
       return warnOnLowTpm(list.map((id) => resolveModel(id, isConfigured)), toolTurn, hasLeanTools);
     }
-    const wanted = requested !== undefined && isAllowedModel(requested) && enabled && !enabled.has(requested) ? undefined : requested;
-    const primary = resolveModel(wanted, isConfigured);
+    const primary = resolveModel(requested, isConfigured);
     const next = order
       .filter((provider) => provider !== primary.provider && isConfigured(provider))
       .flatMap((provider) => nearestRow(provider, rowOf.get(primary.id)!.size, enabled) ?? []);
