@@ -7,7 +7,7 @@ The package ships TypeScript source. There is no build step. It is not on npm, s
 ## Install
 
 ```sh
-npm install "@iksnerd/chat-router@github:iksnerd/chat-router#v0.1.1"
+npm install "@iksnerd/chat-router@github:iksnerd/chat-router#v0.2.0"
 ```
 
 Use this form, with the package name and the tag, both when you add it and when you change the tag. If you edit only the tag in `package.json`, npm keeps the commit in the lockfile and installs the old code. Check that the `resolved` line in `package-lock.json` ends in the commit of the tag you want.
@@ -32,7 +32,7 @@ The app's TypeScript settings apply to this source, because it is compiled as pa
 
 1. Change the code and run `npm run check`.
 2. Bump `version` in `package.json` and commit.
-3. Tag it (`git tag v0.1.2`) and push the branch and the tag.
+3. Tag it (`git tag v0.2.1`) and push the branch and the tag.
 4. In each app, run the install command above with the new tag and run the app's own checks.
 
 Do not move a tag after an app has pinned it. Publish a new one.

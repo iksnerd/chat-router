@@ -6,14 +6,14 @@ Model router, provider failover, step retry and tool-result caps for chat apps b
 
 Free-tier model APIs fail in ways a chat has to survive: rate limits, 503s, and requests that queue for a minute and never answer. This package chooses a model from a catalog, builds a fallback list across providers, and handles each failure at the point where the AI SDK exposes it. It is the mechanism two chat apps share. The model table, API keys and environment variables stay in each app.
 
-It ships TypeScript source that the consuming app compiles with its own bundler setup. It is installed from GitHub and is not on npm. The current release is `v0.1.1`; pin an exact tag, because the API can still change before 1.0.
+It ships TypeScript source that the consuming app compiles with its own bundler setup. It is installed from GitHub and is not on npm. The current release is `v0.2.0`; pin an exact tag, because the API can still change before 1.0.
 
 ## Quick start
 
 Install it as a git dependency. [Installing](docs/consuming.md) covers the lockfile and the Next.js setting.
 
 ```sh
-npm install "@iksnerd/chat-router@github:iksnerd/chat-router#v0.1.1"
+npm install "@iksnerd/chat-router@github:iksnerd/chat-router#v0.2.0"
 ```
 
 Give the router your providers and a catalog, then ask for a chain:
